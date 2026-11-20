@@ -23,5 +23,9 @@ class Pengaduan extends Model
     {
         return $this->belongsTo(User::class);
     }
-}
 
+    public function gangguan()
+    {
+        return $this->hasOne(Gangguan::class);
+    }
+}

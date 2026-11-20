@@ -131,7 +131,7 @@
                                 </div>
                             </template>
                             <template x-for="notif in notifications" :key="notif.id">
-                                <div @click="markRead(notif)"
+                                <a :href="notif.url || '#'" @click.prevent="markRead(notif)"
                                      :class="{'bg-violet-50/50': !notif.is_read, 'hover:bg-slate-50': true}"
                                      class="flex items-start gap-3 px-4 py-3 border-b border-slate-50 cursor-pointer transition-colors">
                                     {{-- Icon --}}
@@ -146,7 +146,7 @@
                                     </div>
                                     {{-- Unread dot --}}
                                     <span x-show="!notif.is_read" class="w-2 h-2 rounded-full bg-violet-600 shrink-0 mt-2"></span>
-                                </div>
+                                </a>
                             </template>
                         </div>
 
@@ -254,24 +254,46 @@
                         .catch(() => {});
                 },
 
-                markRead(notif) {
+                navigateToNotification(url) {
+                    if (!url) return;
+
+                    try {
+                        const target = new URL(url, window.location.href);
+                        const appBasePath = new URL(@json(rtrim(request()->getBaseUrl(), '/')), window.location.origin)
+                            .pathname.replace(/\/$/, '');
+
+                        if (appBasePath && target.pathname !== appBasePath && !target.pathname.startsWith(`${appBasePath}/`)) {
+                            target.pathname = `${appBasePath}${target.pathname}`;
+                        }
+                        const destination = new URL(
+                            `${target.pathname}${target.search}${target.hash}`,
+                            window.location.origin
+                        );
+                        window.location.assign(destination.href);
+                    } catch (error) {
+                        console.error('Tidak dapat membuka tautan notifikasi.', error);
+                    }
+                },
+
+                async markRead(notif) {
                     if (!notif.is_read) {
-                        fetch('{{ rtrim(request()->getBaseUrl(), '/') . route('pegawai.notifications.read', ['notification' => '__ID__'], false) }}'.replace('__ID__', notif.id), { method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
-                            .then(res => res.json())
-                            .then(() => {
-                                notif.is_read = true;
-                                this.unreadCount = Math.max(0, this.unreadCount - 1);
-                                // Re-render icons
-                                this.$nextTick(() => {
-                                    if (window.lucide) lucide.createIcons();
-                                });
-                            })
-                            .catch(() => {});
+                        try {
+                            const response = await fetch('{{ rtrim(request()->getBaseUrl(), '/') . route('pegawai.notifications.read', ['notification' => '__ID__'], false) }}'.replace('__ID__', notif.id), {
+                                method: 'POST',
+                                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+                            });
+                            if (!response.ok) throw new Error(`Gagal menandai notifikasi: ${response.status}`);
+
+                            notif.is_read = true;
+                            this.unreadCount = Math.max(0, this.unreadCount - 1);
+                            this.$nextTick(() => {
+                                if (window.lucide) lucide.createIcons();
+                            });
+                        } catch (error) {
+                            console.error(error);
+                        }
                     }
-                    // Navigate if there's a URL
-                    if (notif.url) {
-                        window.location.href = notif.url;
-                    }
+                    this.navigateToNotification(notif.url);
                 },
 
                 markAllRead() {
@@ -292,4 +314,3 @@
     @stack('scripts')
 </body>
 </html>
-

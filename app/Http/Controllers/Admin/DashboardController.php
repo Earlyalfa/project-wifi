@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
@@ -157,11 +158,14 @@ class DashboardController extends Controller
     public function edit(User $user)
     {
         $pelanggan = $this->findPelangganForUser($user);
+        $unlinkedPelanggans = $user->role === 'pelanggan'
+            ? Pelanggan::whereNull('user_id')->orderBy('nama')->get(['id', 'kode', 'nama'])
+            : collect();
 
         if ($user->role === 'pelanggan') {
             $paketList = Paket::where('status', 'aktif')->orderBy('nama')->get();
 
-            return view('admin.users.edit-customer', compact('user', 'pelanggan', 'paketList'));
+            return view('admin.users.edit-customer', compact('user', 'pelanggan', 'paketList', 'unlinkedPelanggans'));
         }
 
         $paketList = Paket::select('nama')->where('status', 'aktif')->orderBy('nama')->pluck('nama');
@@ -230,10 +234,42 @@ class DashboardController extends Controller
             ->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
+    public function linkCustomer(Request $request, User $user)
+    {
+        abort_unless($user->role === 'pelanggan', 403, 'Hanya akun pelanggan yang dapat ditautkan.');
+
+        $validated = $request->validate([
+            'pelanggan_id' => [
+                'required',
+                'integer',
+                Rule::exists('pelanggans', 'id')->whereNull('user_id'),
+            ],
+        ]);
+
+        DB::transaction(function () use ($user, $validated) {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_if($lockedUser->pelanggan()->exists(), 422, 'Akun ini sudah tertaut ke data pelanggan.');
+
+            $pelanggan = Pelanggan::whereNull('user_id')
+                ->lockForUpdate()
+                ->findOrFail($validated['pelanggan_id']);
+            $pelanggan->user_id = $lockedUser->id;
+            $pelanggan->email ??= $lockedUser->email;
+            $pelanggan->save();
+        });
+
+        return redirect()->route('admin.users.show', $user)
+            ->with('status', 'Akun berhasil ditautkan ke data pelanggan.');
+    }
+
     public function create()
     {
         $paketList = Paket::select('nama')->where('status', 'aktif')->orderBy('nama')->pluck('nama');
-        return view('admin.users.create', compact('paketList'));
+        $unlinkedPelanggans = Pelanggan::whereNull('user_id')
+            ->orderBy('nama')
+            ->get(['id', 'kode', 'nama']);
+
+        return view('admin.users.create', compact('paketList', 'unlinkedPelanggans'));
     }
 
     public function store(Request $request)
@@ -250,6 +286,12 @@ class DashboardController extends Controller
             'foto_rumah'           => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'role'                 => ['required', 'in:admin,pegawai,pelanggan'],
             'status'               => ['required', 'in:aktif,nonaktif'],
+            'existing_pelanggan_id' => [
+                'nullable',
+                'prohibited_unless:role,pelanggan',
+                'integer',
+                Rule::exists('pelanggans', 'id')->whereNull('user_id'),
+            ],
         ]);
 
         // Determine final paket
@@ -263,34 +305,57 @@ class DashboardController extends Controller
             ? Paket::where('nama', $validated['paket'])->orderBy('id')->first()
             : null;
 
-        // Create User
-        $user = User::create([
-            'name'              => $validated['name'],
-            'email'             => $validated['email'],
-            'password'          => Hash::make($validated['password']),
-            'role'              => $validated['role'],
-            'status'            => $validated['status'],
-            'email_verified_at' => now(),
-        ]);
+        $fotoPath = $request->hasFile('foto_rumah')
+            ? $request->file('foto_rumah')->store('foto-rumah', 'public')
+            : null;
 
-        // Create Pelanggan record (always create, since every user is a potential customer)
-        $fotoPath = null;
-        if ($request->hasFile('foto_rumah')) {
-            $fotoPath = $request->file('foto_rumah')->store('foto-rumah', 'public');
-        }
+        [$user, $pelanggan] = DB::transaction(function () use ($validated, $paket, $fotoPath) {
+            $user = User::create([
+                'name'              => $validated['name'],
+                'email'             => $validated['email'],
+                'password'          => Hash::make($validated['password']),
+                'role'              => $validated['role'],
+                'status'            => $validated['status'],
+                'email_verified_at' => now(),
+            ]);
 
-        $pelanggan = Pelanggan::create([
-            'user_id'              => $user->id,
-            'paket_id'             => $paket?->id,
-            'kode'                 => $this->generatePelangganKode(),
-            'nama'                 => $validated['name'],
-            'paket'                => $validated['paket'] ?? null,
-            'tagihan_jatuh_tempo'  => $validated['tagihan_jatuh_tempo'] ?? null,
-            'alamat'               => $validated['alamat'] ?? null,
-            'no_hp'                => $validated['no_hp'] ?? null,
-            'foto_rumah'           => $fotoPath,
-            'status'               => $validated['status'],
-        ]);
+            $pelanggan = null;
+            if ($validated['role'] === 'pelanggan') {
+                if (! empty($validated['existing_pelanggan_id'])) {
+                    $pelanggan = Pelanggan::whereNull('user_id')
+                        ->lockForUpdate()
+                        ->findOrFail($validated['existing_pelanggan_id']);
+                    $pelanggan->user_id = $user->id;
+                    $pelanggan->nama = $validated['name'];
+                    $pelanggan->email = $validated['email'];
+                    $pelanggan->alamat = $validated['alamat'] ?? $pelanggan->alamat;
+                    $pelanggan->no_hp = $validated['no_hp'] ?? $pelanggan->no_hp;
+                    $pelanggan->status = $validated['status'];
+                    $pelanggan->paket_id = $paket?->id ?? $pelanggan->paket_id;
+                    $pelanggan->paket = $validated['paket'] ?? $pelanggan->paket;
+                    $pelanggan->tagihan_jatuh_tempo = $validated['tagihan_jatuh_tempo']
+                        ?? $pelanggan->tagihan_jatuh_tempo;
+                    $pelanggan->foto_rumah = $fotoPath ?? $pelanggan->foto_rumah;
+                    $pelanggan->save();
+                } else {
+                    $pelanggan = Pelanggan::create([
+                        'user_id'              => $user->id,
+                        'paket_id'             => $paket?->id,
+                        'kode'                 => $this->generatePelangganKode(),
+                        'nama'                 => $validated['name'],
+                        'email'                => $validated['email'],
+                        'paket'                => $validated['paket'] ?? null,
+                        'tagihan_jatuh_tempo'  => $validated['tagihan_jatuh_tempo'] ?? null,
+                        'alamat'               => $validated['alamat'] ?? null,
+                        'no_hp'                => $validated['no_hp'] ?? null,
+                        'foto_rumah'           => $fotoPath,
+                        'status'               => $validated['status'],
+                    ]);
+                }
+            }
+
+            return [$user, $pelanggan];
+        });
 
         // Notifikasi untuk admin
         Notification::create([
@@ -298,7 +363,7 @@ class DashboardController extends Controller
             'type'    => 'pelanggan',
             'icon'    => 'user-plus',
             'color'   => 'indigo',
-            'message' => 'Admin menambahkan pengguna: ' . $user->name . ' (' . $pelanggan->kode . ')',
+            'message' => 'Admin menambahkan pengguna: ' . $user->name . ($pelanggan ? ' (' . $pelanggan->kode . ')' : ''),
             'url'     => route('admin.users'),
         ]);
 
@@ -388,4 +453,3 @@ class DashboardController extends Controller
         return back()->with('status', 'Status pengguna berhasil diubah menjadi ' . $statusLabel . '.');
     }
 }
-

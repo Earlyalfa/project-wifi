@@ -220,7 +220,7 @@
                             @else {{ $st }} @endif
                         </span>
                     </td>
-                    <td class="text-center">{{ $bayar->catatan ?? '-' }}</td>
+                    <td class="text-center">{{ $bayar->penerima->name ?? $bayar->diterima_oleh ?? '-' }}</td>
                 </tr>
             @empty
                 <tr>

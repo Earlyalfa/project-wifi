@@ -16,6 +16,7 @@ use App\Http\Controllers\Pegawai\ScanBarcodeController;
 use App\Http\Controllers\Pegawai\SettingsController as PegawaiSettingsController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\KeuanganController as AdminKeuanganController;
 use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\PaketController as AdminPaketController;
@@ -28,9 +29,9 @@ use App\Http\Controllers\Pelanggan\PengaduanController as PelangganPengaduanCont
 use App\Http\Controllers\Pelanggan\ProfileController as PelangganProfileController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman Selamat Datang
+// Langsung tampilkan form login saat membuka halaman utama.
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('login');
 })->middleware('guest')->name('home');
 
 // Login/Register User Umum (guest only)
@@ -79,6 +80,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/laporan/export-excel', [AdminLaporanController::class, 'exportExcel'])->name('laporan.export-excel');
         Route::get('/laporan/{pembayaran}', [AdminLaporanController::class, 'show'])->name('laporan.show');
 
+        // Admin Manual Cash Ledger
+        Route::get('/keuangan', [AdminKeuanganController::class, 'index'])->name('keuangan.index');
+        Route::post('/keuangan', [AdminKeuanganController::class, 'store'])->name('keuangan.store');
+        Route::get('/keuangan/{keuangan}/edit', [AdminKeuanganController::class, 'edit'])->name('keuangan.edit');
+        Route::put('/keuangan/{keuangan}', [AdminKeuanganController::class, 'update'])->name('keuangan.update');
+        Route::delete('/keuangan/{keuangan}', [AdminKeuanganController::class, 'destroy'])->name('keuangan.destroy');
+
         // Admin Notifications
         Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
         Route::post('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])->name('notifications.read');
@@ -90,6 +98,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/kelola-pengguna/{user}', [AdminDashboardController::class, 'show'])->name('users.show');
         Route::get('/kelola-pengguna/{user}/edit', [AdminDashboardController::class, 'edit'])->name('users.edit');
         Route::put('/kelola-pengguna/{user}', [AdminDashboardController::class, 'updateUser'])->name('users.update');
+        Route::post('/kelola-pengguna/{user}/link-customer', [AdminDashboardController::class, 'linkCustomer'])->name('users.link-customer');
         Route::delete('/kelola-pengguna/{user}', [AdminDashboardController::class, 'destroyUser'])->name('users.destroy');
         Route::patch('/users/{user}/role', [AdminDashboardController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/status', [AdminDashboardController::class, 'updateStatus'])->name('users.status');

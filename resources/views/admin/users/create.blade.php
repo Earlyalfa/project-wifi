@@ -99,13 +99,28 @@
                 {{-- Role --}}
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">Role <span class="text-rose-500">*</span></label>
-                    <select name="role" required
+                    <select name="role" id="user-role" required
                             class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400">
                         <option value="pelanggan" {{ old('role') === 'pelanggan' ? 'selected' : '' }}>Pelanggan</option>
                         <option value="pegawai" {{ old('role') === 'pegawai' ? 'selected' : '' }}>Pegawai</option>
                         <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin</option>
                     </select>
                     @error('role') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
+                </div>
+
+                <div id="existing-customer-field" class="md:col-span-2">
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tautkan ke Data Pelanggan Lama (Opsional)</label>
+                    <select name="existing_pelanggan_id"
+                            class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 @error('existing_pelanggan_id') border-rose-300 @enderror">
+                        <option value="">Buat data pelanggan baru</option>
+                        @foreach ($unlinkedPelanggans as $unlinkedPelanggan)
+                            <option value="{{ $unlinkedPelanggan->id }}" {{ (string) old('existing_pelanggan_id') === (string) $unlinkedPelanggan->id ? 'selected' : '' }}>
+                                ID {{ $unlinkedPelanggan->id }} - {{ $unlinkedPelanggan->kode }} - {{ $unlinkedPelanggan->nama }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-slate-500 mt-1">Pilih data lama agar akun baru terhubung ke tagihan dan riwayat pelanggan tersebut.</p>
+                    @error('existing_pelanggan_id') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                 </div>
 
                 {{-- Status --}}
@@ -141,6 +156,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     const paketSelect = document.querySelector('select[name="paket"]');
     const paketCustom = document.querySelector('input[name="paket_custom"]');
+    const roleSelect = document.querySelector('#user-role');
+    const existingCustomerField = document.querySelector('#existing-customer-field');
 
     paketSelect.addEventListener('change', function () {
         if (this.value === 'custom') {
@@ -158,7 +175,13 @@ document.addEventListener('DOMContentLoaded', function () {
     } else {
         paketCustom.style.display = 'none';
     }
+
+    function updateExistingCustomerVisibility() {
+        existingCustomerField.style.display = roleSelect.value === 'pelanggan' ? 'block' : 'none';
+    }
+
+    roleSelect.addEventListener('change', updateExistingCustomerVisibility);
+    updateExistingCustomerVisibility();
 });
 </script>
 @endpush
-

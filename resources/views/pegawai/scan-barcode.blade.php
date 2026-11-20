@@ -62,7 +62,7 @@
                 </div>
                 <div class="p-5">
                     <div id="scanner-container" class="relative bg-slate-100 rounded-lg overflow-hidden mb-4" style="min-height:220px;">
-                        <video id="scanner-video" class="w-full h-full object-cover" playsinline></video>
+                        <video id="scanner-video" class="w-full h-full object-cover" playsinline autoplay muted></video>
                         <div id="scanner-loading" class="absolute inset-0 flex items-center justify-center">
                             <div class="text-center">
                                 <div class="w-10 h-10 border-[3px] border-emerald-100 border-t-emerald-500 rounded-full animate-spin mx-auto mb-3"></div>
@@ -350,20 +350,51 @@ function initScanner() {
 
 function startCamera() {
     if (loading) loading.style.display = 'flex';
+    if (!window.isSecureContext) {
+        showCameraError('Kamera di HP hanya bisa digunakan melalui HTTPS. Buka aplikasi dengan alamat HTTPS yang valid.');
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCameraError('Browser ini tidak mendukung akses kamera. Coba gunakan Chrome atau Safari versi terbaru.');
+        return;
+    }
+
     navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: 640, height: 480 }
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }
     }).then(function (s) {
         stream = s;
         video.srcObject = s;
-        video.play();
-        if (loading) loading.style.display = 'none';
-        scanning = true;
-        if (btnStart) btnStart.style.display = 'none';
-        if (btnStop) btnStop.style.display = 'inline-flex';
-        scanLoop();
+        return video.play().then(function () {
+            if (loading) loading.style.display = 'none';
+            scanning = true;
+            if (btnStart) btnStart.style.display = 'none';
+            if (btnStop) btnStop.style.display = 'inline-flex';
+            scanLoop();
+        });
     }).catch(function (err) {
-        if (loading) loading.innerHTML = '<p class="text-sm text-red-500">Kamera tidak tersedia: ' + err.message + '</p>';
+        stopCamera();
+        var message = 'Kamera tidak dapat diakses.';
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            message = 'Izin kamera ditolak. Izinkan akses kamera untuk situs ini di pengaturan browser.';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            message = 'Kamera tidak ditemukan pada perangkat ini.';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+            message = 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.';
+        } else if (err.message) {
+            message += ' ' + err.message;
+        }
+        showCameraError(message);
     });
+}
+
+function showCameraError(message) {
+    if (!loading) return;
+    loading.style.display = 'flex';
+    loading.textContent = '';
+    var error = document.createElement('p');
+    error.className = 'text-sm text-red-500 text-center px-4';
+    error.textContent = message;
+    loading.appendChild(error);
 }
 
 function stopCamera() {

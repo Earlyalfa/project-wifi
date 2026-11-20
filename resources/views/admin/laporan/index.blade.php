@@ -192,7 +192,7 @@
                                 <span class="text-xs text-slate-400">{{ $bayar->status }}</span>
                             @endif
                         </td>
-                        <td class="px-5 py-3 text-slate-600">{{ $bayar->catatan ?? '-' }}</td>
+                        <td class="px-5 py-3 text-slate-600">{{ $bayar->penerima->name ?? $bayar->diterima_oleh ?? '-' }}</td>
                         <td class="px-5 py-3 text-center">
                             <a href="{{ route('admin.laporan.show', $bayar) }}"
                                class="inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-800 hover:underline">

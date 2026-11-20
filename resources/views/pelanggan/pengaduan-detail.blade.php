@@ -83,16 +83,17 @@
                 @endif
 
                 {{-- Foto --}}
-                @if ($pengaduan->foto)
+                @if ($fotoUrl)
                 <div>
                     <p class="text-xs text-slate-400 font-medium mb-2">Foto Pendukung</p>
-                    <img src="{{ asset('storage/' . $pengaduan->foto) }}"
+                    <a href="{{ $fotoUrl }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ $fotoUrl }}"
                          alt="Foto Pengaduan"
                          class="w-full max-w-md rounded-xl border border-slate-200">
+                    </a>
                 </div>
                 @endif
             </div>
         </div>
     </div>
 @endsection
-

@@ -103,7 +103,30 @@ if ($request->hasFile('foto')) {
             abort(403);
         }
 
-        return view('pelanggan.pengaduan-detail', compact('pengaduan'));
+        $fotoUrl = $this->fotoUrl($pengaduan->foto);
+
+        return view('pelanggan.pengaduan-detail', compact('pengaduan', 'fotoUrl'));
+    }
+
+    private function fotoUrl(?string $foto): ?string
+    {
+        if (! $foto) {
+            return null;
+        }
+
+        $isUrl = filter_var($foto, FILTER_VALIDATE_URL) !== false;
+        $path = $isUrl ? (parse_url($foto, PHP_URL_PATH) ?: $foto) : $foto;
+        $storagePosition = strpos($path, '/storage/');
+
+        if ($storagePosition !== false) {
+            $path = substr($path, $storagePosition + strlen('/storage/'));
+        } elseif ($isUrl) {
+            return $foto;
+        }
+
+        $path = preg_replace('#^(public/|storage/)+#', '', ltrim($path, '/'));
+
+        return asset('storage/'.$path);
     }
 
     /**
@@ -158,4 +181,3 @@ if ($request->hasFile('foto')) {
         return response()->json(['success' => true]);
     }
 }
-

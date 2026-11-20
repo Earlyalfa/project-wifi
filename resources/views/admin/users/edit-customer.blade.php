@@ -20,6 +20,29 @@
     </nav>
 
     <div class="bg-white rounded-[20px] shadow-lg shadow-slate-200/60 border border-slate-100 p-6 md:p-10">
+        @if (!$user->pelanggan()->exists())
+            <form action="{{ route('admin.users.link-customer', $user) }}" method="POST" class="mb-8 rounded-xl border border-amber-200 bg-amber-50 p-5">
+                @csrf
+                <h3 class="font-semibold text-amber-900">Tautkan akun ke data pelanggan lama</h3>
+                <p class="mt-1 text-sm text-amber-800">Pilih data lama agar akun ini dapat melihat tagihan dan riwayat yang sudah ada di aplikasi.</p>
+                <div class="mt-4">
+                    <label class="mb-2 block text-sm font-medium text-slate-700" for="existing-customer">Data pelanggan</label>
+                    <select id="existing-customer" name="pelanggan_id" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                        <option value="">Pilih data pelanggan</option>
+                        @foreach ($unlinkedPelanggans as $unlinkedPelanggan)
+                            <option value="{{ $unlinkedPelanggan->id }}" @selected(old('pelanggan_id') == $unlinkedPelanggan->id)>
+                                ID {{ $unlinkedPelanggan->id }} - {{ $unlinkedPelanggan->kode }} - {{ $unlinkedPelanggan->nama }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('pelanggan_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                    <button type="submit" class="mt-3 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700">
+                        Tautkan Data Pelanggan
+                    </button>
+                </div>
+            </form>
+        @endif
+
         <div class="flex items-center gap-4 mb-8">
             <div class="w-11 h-11 rounded-2xl bg-[#7C3AED]/10 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5 text-[#7C3AED]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

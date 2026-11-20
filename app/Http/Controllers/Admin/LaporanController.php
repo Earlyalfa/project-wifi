@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Gangguan;
 use App\Models\Pembayaran;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -25,18 +26,23 @@ class LaporanController extends Controller
         // Statistik
         $dari = $filters['dari'];
         $sampai = $filters['sampai'];
-        $totalPendapatan = Pembayaran::where('status', 'lunas')
-            ->whereBetween('created_at', [$dari, $sampai . ' 23:59:59'])
+        $totalPendapatan = $this->applyReportPeriod(Pembayaran::where('status', 'lunas'), $dari, $sampai, true)
             ->sum('jumlah');
 
-        $totalTunai = Pembayaran::where('status', 'lunas')
-            ->where('metode_pembayaran', 'tunai')
-            ->whereBetween('created_at', [$dari, $sampai . ' 23:59:59'])
+        $totalTunai = $this->applyReportPeriod(
+            Pembayaran::where('status', 'lunas')->where('metode_pembayaran', 'tunai'),
+            $dari,
+            $sampai,
+            true
+        )
             ->sum('jumlah');
 
-        $totalQris = Pembayaran::where('status', 'lunas')
-            ->where('metode_pembayaran', 'qris')
-            ->whereBetween('created_at', [$dari, $sampai . ' 23:59:59'])
+        $totalQris = $this->applyReportPeriod(
+            Pembayaran::where('status', 'lunas')->where('metode_pembayaran', 'qris'),
+            $dari,
+            $sampai,
+            true
+        )
             ->sum('jumlah');
 
         $totalPengaduan = Gangguan::whereBetween('created_at', [$dari, $sampai . ' 23:59:59'])->count();
@@ -145,7 +151,7 @@ class LaporanController extends Controller
             $sheet->setCellValue('G' . $row, $bayar->jumlah);
             $sheet->getStyle('G' . $row)->getNumberFormat()->setFormatCode('"Rp" #,##0');
             $sheet->setCellValue('H' . $row, $this->labelStatusBayar($bayar->status));
-            $sheet->setCellValue('I' . $row, $bayar->catatan ?? '-');
+            $sheet->setCellValue('I' . $row, $bayar->penerima->name ?? $bayar->diterima_oleh ?? '-');
             $sheet->getStyle('A' . $row . ':I' . $row)->applyFromArray($thinBorder);
             $row++;
         }
@@ -201,10 +207,12 @@ class LaporanController extends Controller
         $jenis_laporan = $filters['jenis_laporan'];
         $status_pembayaran = $filters['status_pembayaran'];
 
-        $query = Pembayaran::with(['pelanggan' => function ($q) {
-            $q->select('id', 'nama', 'paket');
-        }])
-        ->whereBetween('created_at', [$dari, $sampai . ' 23:59:59']);
+        $query = Pembayaran::with([
+            'pelanggan' => function ($q) {
+                $q->select('id', 'nama', 'paket');
+            },
+            'penerima:id,name',
+        ]);
 
         // Filter jenis laporan
         if ($jenis_laporan === 'tunggakan') {
@@ -218,7 +226,21 @@ class LaporanController extends Controller
             $query->where('status', $status_pembayaran);
         }
 
-        return $query;
+        $usePaymentDate = $jenis_laporan === 'lunas' || $status_pembayaran === 'lunas';
+
+        return $this->applyReportPeriod($query, $dari, $sampai, $usePaymentDate);
+    }
+
+    private function applyReportPeriod(Builder $query, string $dari, string $sampai, bool $usePaymentDate): Builder
+    {
+        if ($usePaymentDate) {
+            return $query->whereRaw(
+                'COALESCE(tanggal_bayar, dibayar_at, created_at) BETWEEN ? AND ?',
+                [$dari, $sampai . ' 23:59:59']
+            );
+        }
+
+        return $query->whereBetween('created_at', [$dari, $sampai . ' 23:59:59']);
     }
 
     private function labelJenisLaporan(string $jenis): string

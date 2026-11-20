@@ -54,6 +54,7 @@
                     ['route' => 'admin.pembayaran.index', 'icon' => 'credit-card',          'label' => 'Pembayaran'],
                     ['route' => 'admin.pengaduan.index', 'icon' => 'message-square-warning', 'label' => 'Pengaduan Gangguan'],
                     ['route' => 'admin.laporan',     'icon' => 'file-text',            'label' => 'Laporan'],
+                    ['route' => 'admin.keuangan.index', 'icon' => 'wallet', 'label' => 'Keuangan'],
                 ];
             @endphp
 
@@ -228,16 +229,44 @@
                         }).catch(() => {});
                 },
 
-                markRead(n) {
-                    if (!n.is_read) {
-                        fetch('{{ rtrim(request()->getBaseUrl(), '/') . route('admin.notifications.read', ['notification' => '__ID__'], false) }}'.replace('__ID__', n.id), { method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
-                            .then(() => {
-                                n.is_read = true;
-                                this.unread = Math.max(0, this.unread - 1);
-                                this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
-                            }).catch(() => {});
+                navigateToNotification(url) {
+                    if (!url) return;
+
+                    try {
+                        const target = new URL(url, window.location.href);
+                        const appBasePath = new URL(@json(rtrim(request()->getBaseUrl(), '/')), window.location.origin)
+                            .pathname.replace(/\/$/, '');
+
+                        if (appBasePath && target.pathname !== appBasePath && !target.pathname.startsWith(`${appBasePath}/`)) {
+                            target.pathname = `${appBasePath}${target.pathname}`;
+                        }
+                        const destination = new URL(
+                            `${target.pathname}${target.search}${target.hash}`,
+                            window.location.origin
+                        );
+                        window.location.assign(destination.href);
+                    } catch (error) {
+                        console.error('Tidak dapat membuka tautan notifikasi.', error);
                     }
-                    if (n.url) window.location.href = n.url;
+                },
+
+                async markRead(n) {
+                    if (!n.is_read) {
+                        try {
+                            const response = await fetch('{{ rtrim(request()->getBaseUrl(), '/') . route('admin.notifications.read', ['notification' => '__ID__'], false) }}'.replace('__ID__', n.id), {
+                                method: 'POST',
+                                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+                            });
+                            if (!response.ok) throw new Error(`Gagal menandai notifikasi: ${response.status}`);
+
+                            n.is_read = true;
+                            this.unread = Math.max(0, this.unread - 1);
+                            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+                        } catch (error) {
+                            console.error(error);
+                        }
+                    }
+                    this.navigateToNotification(n.url);
                 },
 
                 markAllRead() {
@@ -254,4 +283,3 @@
     @stack('scripts')
 </body>
 </html>
-
