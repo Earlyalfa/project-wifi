@@ -50,6 +50,8 @@ class DemoPegawaiSeeder extends Seeder
                         'jatuh_tempo' => $r['jatuh_tempo'],
                         'metode_pembayaran' => 'Transfer Bank',
                         'dibayar_at' => $r['dibayar_at'],
+                        'diterima_oleh' => $r['status'] === 'lunas' ? $pegawai->name : null,
+                        'diterima_oleh_id' => $r['status'] === 'lunas' ? $pegawai->id : null,
                     ]
                 );
             }
