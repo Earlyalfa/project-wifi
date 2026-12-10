@@ -18,6 +18,12 @@
         </div>
     @endif
 
+    @if (session('status'))
+        <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+            {{ session('status') }}
+        </div>
+    @endif
+
     <form action="{{ url('/login') }}" method="POST" class="flex flex-col gap-3">
         @csrf
 
@@ -49,7 +55,7 @@
                 <input type="checkbox" name="remember" value="1" class="h-3 w-3 rounded border-slate-300 text-[#61489e] focus:ring-[#8c75c2]">
                 Ingat saya
             </label>
-            <a href="#" class="font-medium text-[#61489e] hover:text-[#422d70] hover:underline">Lupa password?</a>
+            <a href="{{ route('password.request') }}" class="font-medium text-[#61489e] hover:text-[#422d70] hover:underline">Lupa password?</a>
         </div>
 
         <button type="submit"
