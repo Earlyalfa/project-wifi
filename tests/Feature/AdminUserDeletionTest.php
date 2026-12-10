@@ -65,7 +65,7 @@ class AdminUserDeletionTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_delete_button_is_not_shown_on_the_admin_users_page(): void
+    public function test_delete_button_is_shown_for_other_users_on_admin_users_page(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
         $user = User::factory()->create(['role' => 'pegawai', 'status' => 'aktif']);
@@ -73,8 +73,8 @@ class AdminUserDeletionTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.users'))
             ->assertOk()
-            ->assertDontSee('aria-label="Hapus pengguna '.$user->name.'"', false)
-            ->assertDontSee('title="Hapus"', false);
+            ->assertSee('aria-label="Hapus pengguna '.$user->name.'"', false)
+            ->assertSee('title="Hapus"', false);
 
         $this->actingAs($admin)
             ->delete(route('admin.users.destroy', $user))
@@ -93,5 +93,54 @@ class AdminUserDeletionTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_admin_can_filter_users_by_role_and_show_all_users(): void
+    {
+        $admin = User::factory()->create([
+            'name' => 'Admin Penguji',
+            'email' => 'admin-penguji@example.com',
+            'role' => 'admin',
+            'status' => 'aktif',
+        ]);
+        User::factory()->create([
+            'name' => 'Pegawai Penguji',
+            'email' => 'pegawai-penguji@example.com',
+            'role' => 'pegawai',
+            'status' => 'aktif',
+        ]);
+        User::factory()->create([
+            'name' => 'Pelanggan Penguji',
+            'email' => 'pelanggan-penguji@example.com',
+            'role' => 'pelanggan',
+            'status' => 'aktif',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.users', ['role' => 'pegawai']))
+            ->assertOk()
+            ->assertSee('value="pegawai" selected', false);
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $response->getContent(), $matches);
+        $this->assertStringContainsString('Pegawai Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Pelanggan Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Admin Penguji', $matches[1] ?? '');
+
+        $response = $this->get(route('admin.users', ['role' => 'pelanggan']))->assertOk();
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $response->getContent(), $matches);
+        $this->assertStringContainsString('Pelanggan Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Pegawai Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Admin Penguji', $matches[1] ?? '');
+
+        $response = $this->get(route('admin.users', ['role' => 'admin']))->assertOk();
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $response->getContent(), $matches);
+        $this->assertStringContainsString('Admin Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Pegawai Penguji', $matches[1] ?? '');
+        $this->assertStringNotContainsString('Pelanggan Penguji', $matches[1] ?? '');
+
+        $response = $this->get(route('admin.users', ['role' => 'all']))->assertOk();
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $response->getContent(), $matches);
+        $this->assertStringContainsString('Admin Penguji', $matches[1] ?? '');
+        $this->assertStringContainsString('Pegawai Penguji', $matches[1] ?? '');
+        $this->assertStringContainsString('Pelanggan Penguji', $matches[1] ?? '');
     }
 }

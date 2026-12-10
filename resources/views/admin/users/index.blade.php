@@ -5,8 +5,20 @@
 
 @section('content')
 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
-    <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-slate-800">Daftar Pengguna</h2>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-lg font-semibold text-slate-800">Daftar Pengguna</h2>
+            <form action="{{ route('admin.users') }}" method="GET">
+                <label for="role-filter" class="sr-only">Filter Grup</label>
+                <select id="role-filter" name="role" onchange="this.form.submit()"
+                        class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-400">
+                    <option value="all" {{ request('role', 'all') === 'all' ? 'selected' : '' }}>Semua</option>
+                    <option value="pegawai" {{ request('role') === 'pegawai' ? 'selected' : '' }}>Pegawai</option>
+                    <option value="pelanggan" {{ request('role') === 'pelanggan' ? 'selected' : '' }}>Pelanggan</option>
+                    <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin</option>
+                </select>
+            </form>
+        </div>
         <a href="{{ route('admin.users.create') }}"
            class="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors">
             <i data-lucide="plus" class="w-4 h-4"></i>
@@ -82,6 +94,18 @@
                                    title="Edit">
                                     <i data-lucide="pencil" class="w-4 h-4"></i>
                                 </a>
+                                @if ($user->id !== auth()->id())
+                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
+                                      onsubmit="return confirm('Yakin ingin menghapus pengguna ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                            title="Hapus" aria-label="Hapus pengguna {{ $user->name }}">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

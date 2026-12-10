@@ -108,9 +108,19 @@ class DashboardController extends Controller
         ));
     }
 
-    public function users()
+    public function users(Request $request)
     {
-        $users = User::latest()->paginate(15);
+        $validated = $request->validate([
+            'role' => ['nullable', 'in:all,admin,pegawai,pelanggan'],
+        ]);
+
+        $query = User::query();
+
+        if (($validated['role'] ?? 'all') !== 'all') {
+            $query->where('role', $validated['role']);
+        }
+
+        $users = $query->latest()->paginate(15)->withQueryString();
         return view('admin.users.index', compact('users'));
     }
 
