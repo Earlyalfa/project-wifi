@@ -75,6 +75,10 @@
                                 class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition shadow-sm active:scale-[0.98]">
                             Mulai Scan
                         </button>
+                        <button type="button" onclick="document.getElementById('upload-qr').click()"
+                                class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition shadow-sm active:scale-[0.98]">
+                            Kamera HP
+                        </button>
                         <button type="button" id="btn-stop-scan" style="display:none;"
                                 class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-lg transition shadow-sm active:scale-[0.98]">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -104,7 +108,7 @@
                 <div class="p-5">
                     <div onclick="document.getElementById('upload-qr').click()"
                          class="border-2 border-dashed border-slate-200 rounded-lg p-8 text-center hover:border-blue-400 hover:bg-blue-50/30 transition cursor-pointer group">
-                        <input type="file" id="upload-qr" accept="image/*" class="hidden" onchange="processUploadedQR(event)">
+                        <input type="file" id="upload-qr" accept="image/*" capture="environment" class="hidden" onchange="processUploadedQR(event)">
                         <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center mx-auto mb-3 group-hover:bg-blue-100 transition">
                             <svg class="w-6 h-6 text-slate-300 group-hover:text-blue-500 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -351,7 +355,7 @@ function initScanner() {
 function startCamera() {
     if (loading) loading.style.display = 'flex';
     if (!window.isSecureContext) {
-        showCameraError('Kamera di HP hanya bisa digunakan melalui HTTPS. Buka aplikasi dengan alamat HTTPS yang valid.');
+        showCameraError('Pemindaian langsung memerlukan HTTPS. Gunakan tombol Kamera HP atau upload gambar QR.');
         return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -467,6 +471,7 @@ let cacheData = null;
 
 function cariPelanggan(kode) {
     if (!kode || kode.trim() === '') return;
+    kode = kode.trim().replace(/\s+/g, '').toUpperCase();
 
     var ha = document.getElementById('hasil-awal');
     var hd = document.getElementById('hasil-data');

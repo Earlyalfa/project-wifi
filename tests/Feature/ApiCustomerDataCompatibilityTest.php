@@ -73,11 +73,22 @@ class ApiCustomerDataCompatibilityTest extends TestCase
             $table->text('catatan')->nullable();
             $table->timestamps();
         });
+
+        Schema::create('kunjungans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('pelanggan_id');
+            $table->unsignedBigInteger('pegawai_id')->nullable();
+            $table->string('status')->nullable();
+            $table->text('catatan')->nullable();
+            $table->timestamp('waktu_kunjungan')->nullable();
+            $table->timestamps();
+        });
     }
 
     protected function tearDown(): void
     {
         Schema::dropIfExists('pembayarans');
+        Schema::dropIfExists('kunjungans');
         Schema::dropIfExists('pelanggans');
         Schema::dropIfExists('pakets');
         Schema::dropIfExists('users');
@@ -125,6 +136,29 @@ class ApiCustomerDataCompatibilityTest extends TestCase
             ->assertJsonPath('data.0.due_date', '2026-11-10')
             ->assertJsonPath('bills.0.id', $payment->id)
             ->assertJsonPath('tagihan.0.id', $payment->id);
+    }
+
+    public function test_employee_can_open_customer_details_using_qr_code_or_database_id(): void
+    {
+        [, $customer] = $this->createCustomer();
+        $employee = new User;
+        $employee->forceFill([
+            'name' => 'Pegawai Uji',
+            'email' => 'employee@example.com',
+            'role' => 'pegawai',
+            'status' => 'aktif',
+        ]);
+        $employee->save();
+        Sanctum::actingAs($employee);
+
+        $this->getJson('/api/v1/employee/customers/'.$customer->kode)
+            ->assertOk()
+            ->assertJsonPath('customer.id', $customer->id)
+            ->assertJsonPath('customer.kode', $customer->kode);
+
+        $this->getJson('/api/v1/employee/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('customer.id', $customer->id);
     }
 
     private function createCustomer(): array

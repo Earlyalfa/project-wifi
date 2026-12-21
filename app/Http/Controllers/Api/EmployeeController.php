@@ -273,20 +273,27 @@ class EmployeeController extends Controller
         ]);
     }
 
-    public function showCustomer(Request $request, int $customer): JsonResponse
+    public function showCustomer(Request $request, string $customer): JsonResponse
     {
         $record = Pelanggan::query()
             ->when(
                 ! $request->user()->isAdmin(),
                 fn ($query) => $query->whereHas('user', fn ($query) => $query->where('role', 'pelanggan'))
             )
+            ->where(function ($query) use ($customer) {
+                if (ctype_digit($customer)) {
+                    $query->whereKey((int) $customer);
+                } else {
+                    $query->whereRaw('UPPER(TRIM(kode)) = ?', [strtoupper(trim($customer))]);
+                }
+            })
             ->with([
                 'user',
                 'paketWifi',
                 'pembayarans' => fn ($query) => $query->latest()->take(10),
                 'kunjungans' => fn ($query) => $query->with('pegawai')->latest('waktu_kunjungan')->take(10),
             ])
-            ->findOrFail($customer);
+            ->firstOrFail();
 
         $data = [
             'customer' => $this->customerData($record),

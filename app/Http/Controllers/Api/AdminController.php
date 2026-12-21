@@ -361,10 +361,18 @@ class AdminController extends Controller
         ]);
     }
 
-    public function showCustomer(int $customer): JsonResponse
+    public function showCustomer(string $customer): JsonResponse
     {
-        $record = Pelanggan::with(['user', 'paketWifi', 'pembayarans' => fn ($query) => $query->latest()->limit(5)])
-            ->findOrFail($customer);
+        $record = Pelanggan::query()
+            ->where(function ($query) use ($customer) {
+                if (ctype_digit($customer)) {
+                    $query->whereKey((int) $customer);
+                } else {
+                    $query->whereRaw('UPPER(TRIM(kode)) = ?', [strtoupper(trim($customer))]);
+                }
+            })
+            ->with(['user', 'paketWifi', 'pembayarans' => fn ($query) => $query->latest()->limit(5)])
+            ->firstOrFail();
 
         $data = [
             'customer' => $this->customerData($record),

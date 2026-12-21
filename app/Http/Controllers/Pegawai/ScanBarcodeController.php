@@ -27,7 +27,8 @@ class ScanBarcodeController extends Controller
             'kode' => ['required', 'string'],
         ]);
 
-        $pelanggan = Pelanggan::where('kode', $request->kode)->first();
+        $kode = strtoupper(preg_replace('/\s+/', '', trim($request->kode)));
+        $pelanggan = Pelanggan::whereRaw('UPPER(TRIM(kode)) = ?', [$kode])->first();
 
         if (!$pelanggan) {
             return response()->json([

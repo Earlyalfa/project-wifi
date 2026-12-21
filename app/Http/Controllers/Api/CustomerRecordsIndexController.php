@@ -20,7 +20,7 @@ class CustomerRecordsIndexController extends Controller
 
     public function show(
         Request $request,
-        int $customer,
+        string $customer,
         AdminController $admin,
         EmployeeController $employee
     ): JsonResponse {
